@@ -26,6 +26,5 @@ A community pharmacy coordination application designed to locate active stocks o
    python app.py
    ```
 4. Access the portal at `http://127.0.0.1:5021`.
-5. Log in to the pharmacist panel using:
-   - **Username:** `campus_pharmacist`
-   - **Password:** `pharmacist123`
+
+> **Demo Credentials:** See `demo_credentials.txt` in this folder.
