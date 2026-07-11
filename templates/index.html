@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medicine Availability Finder</title>
+    <!-- Fonts and Icons -->
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="logo-container">
+            <i class="bx bx-plus-medical logo-icon"></i>
+            <span class="logo-text">MediFinder</span>
+        </div>
+        
+        <ul class="nav-links">
+            <li class="active">
+                <a href="{{ url_for('index') }}">
+                    <i class="bx bx-search"></i>
+                    <span>Search Stock</span>
+                </a>
+            </li>
+            <li>
+                <a href="{{ url_for('login') }}">
+                    <i class="bx bx-log-in-circle"></i>
+                    <span>Pharmacy Login</span>
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-title">
+                <h1>Medicine Availability Finder</h1>
+                <p>Lookup real-time medicine stock status and distances across local pharmacies.</p>
+            </div>
+        </header>
+
+        <!-- Search Box -->
+        <div class="search-container">
+            <div class="search-input-wrapper">
+                <i class="bx bx-search search-icon"></i>
+                <input type="text" id="search-input" class="search-input" placeholder="Search by medicine name (e.g. Paracetamol) or generic keyword..." autocomplete="off">
+            </div>
+        </div>
+
+        <!-- Search Results list -->
+        <div class="results-list" id="results-container">
+            <!-- Initial preloaded instructions -->
+            <div style="text-align: center; padding: 4rem 1rem; color: var(--text-secondary); background: var(--bg-card); border-radius: 20px; border:1px solid var(--border-color);">
+                <i class="bx bx-first-aid" style="font-size: 3.5rem; color: var(--text-muted); margin-bottom: 1rem; display: block;"></i>
+                <h3>Search Autocomplete Database</h3>
+                <p style="margin-top: 0.5rem;">Input a medicine name above to display matching active stock inventories.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Availability Alert Modal overlay -->
+    <div class="modal-overlay" id="alert-modal">
+        <div class="modal-content">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <h4>Register Availability Alert</h4>
+                <i class="bx bx-x" style="font-size: 1.5rem; cursor: pointer; color: var(--text-secondary);" onclick="closeAlertModal()"></i>
+            </div>
+            
+            <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;">
+                Get notified automatically when <strong id="alert-med-name" style="color: white;">Medicine</strong> is restocked.
+            </p>
+
+            <form id="alert-form">
+                <input type="hidden" id="hidden-med-name" name="medicine_name">
+                <div class="form-group">
+                    <label for="email">Your Email Address</label>
+                    <input type="email" id="email" name="email" class="form-control" placeholder="e.g. student@university.edu" required>
+                </div>
+                <button type="submit" class="btn btn-teal" style="width: 100%; justify-content: center;">
+                    <i class="bx bx-bell-plus"></i> Notify Me on Restock
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const searchInput = document.getElementById('search-input');
+        const resultsContainer = document.getElementById('results-container');
+
+        searchInput.addEventListener('input', () => {
+            const query = searchInput.value.trim();
+            if (query.length < 2) {
+                return;
+            }
+
+            fetch(`/search?q=${encodeURIComponent(query)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error || data.results.length === 0) {
+                    resultsContainer.innerHTML = `
+                        <div style="text-align: center; padding: 4rem 1rem; color: var(--text-secondary); background: var(--bg-card); border-radius: 20px; border:1px solid var(--border-color);">
+                            <i class="bx bx-error-circle" style="font-size: 3.5rem; color: var(--danger); margin-bottom: 1rem; display: block;"></i>
+                            <h3>No Medicines Found</h3>
+                            <p style="margin-top: 0.5rem;">We couldn't find matches for "${query}". Try searching "Paracetamol" or "Ibuprofen".</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                resultsContainer.innerHTML = '';
+                data.results.forEach(med => {
+                    let stockHTML = '';
+                    
+                    if (med.stocks.length === 0) {
+                        stockHTML = `
+                            <div style="grid-column: 1/-1; text-align: center; padding: 1.5rem; color: var(--text-muted);">
+                                No pharmacies have registered stock records for this medicine yet.
+                            </div>
+                        `;
+                    } else {
+                        med.stocks.forEach(stock => {
+                            const isAvailable = stock.stock > 0;
+                            stockHTML += `
+                                <div class="pharmacy-stock-card">
+                                    <div class="pharmacy-name">${stock.pharmacy_name}</div>
+                                    <div class="pharmacy-meta">
+                                        <span><i class="bx bx-map"></i> ${stock.address}</span>
+                                        <span><i class="bx bx-phone"></i> ${stock.contact}</span>
+                                        <span style="color: var(--secondary); font-weight: bold; margin-top: 2px;">
+                                            <i class="bx bx-navigation"></i> ${stock.distance_km} km away
+                                        </span>
+                                    </div>
+                                    <div class="stock-value-row">
+                                        <span class="stock-badge ${isAvailable ? 'in-stock' : 'out-of-stock'}">
+                                            ${isAvailable ? `${stock.stock} In Stock` : 'Out of Stock'}
+                                        </span>
+                                        ${isAvailable ? `
+                                            <span class="price-tag">$${stock.price.toFixed(2)}</span>
+                                        ` : `
+                                            <button class="btn" style="padding: 4px 10px; font-size: 0.75rem; border-radius: 8px;" onclick="openAlertModal('${med.name}')">
+                                                <i class="bx bx-bell"></i> Set Alert
+                                            </button>
+                                        `}
+                                    </div>
+                                </div>
+                            `;
+                        });
+                    }
+
+                    resultsContainer.innerHTML += `
+                        <div class="med-card">
+                            <div class="med-header">
+                                <div class="med-info">
+                                    <h3>${med.name}</h3>
+                                    <span>Generic: <strong>${med.generic}</strong></span>
+                                </div>
+                                <span class="med-category">${med.category}</span>
+                            </div>
+                            <div class="stock-grid">
+                                ${stockHTML}
+                            </div>
+                        </div>
+                    `;
+                });
+            })
+            .catch(err => {
+                console.error(err);
+            });
+        });
+
+        // Modal triggers
+        function openAlertModal(medName) {
+            document.getElementById('alert-med-name').innerText = medName;
+            document.getElementById('hidden-med-name').value = medName;
+            document.getElementById('alert-modal').style.display = 'flex';
+        }
+
+        function closeAlertModal() {
+            document.getElementById('alert-modal').style.display = 'none';
+        }
+
+        document.getElementById('alert-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = new FormData(document.getElementById('alert-form'));
+
+            fetch('/alert', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert("Availability alert registered successfully! You will be emailed as soon as this medicine is restocked.");
+                    closeAlertModal();
+                    document.getElementById('alert-form').reset();
+                } else {
+                    alert("Failed to register alert.");
+                }
+            })
+            .catch(err => {
+                console.error(err);
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pharmacist Inventory Control</title>
+    <!-- Fonts and Icons -->
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="logo-container">
+            <i class="bx bx-plus-medical logo-icon"></i>
+            <span class="logo-text">MediFinder</span>
+        </div>
+        
+        <ul class="nav-links">
+            <li class="active">
+                <a href="#">
+                    <i class="bx bx-store-alt"></i>
+                    <span>Dashboard</span>
+                </a>
+            </li>
+            <li>
+                <a href="{{ url_for('logout') }}">
+                    <i class="bx bx-log-out-circle"></i>
+                    <span>Logout</span>
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-title">
+                <h1>{{ pharmacy.name }}</h1>
+                <p>Add new pharmacy medicines, modify stock quantities, adjust prices, and check pending restock alerts.</p>
+            </div>
+        </header>
+
+        <div class="dashboard-grid">
+            <!-- Left Panel: Inventory Table -->
+            <div class="panel-card">
+                <div class="card-title">
+                    <span>Active Stock Inventory</span>
+                </div>
+                
+                <div style="overflow-x: auto;">
+                    <table class="inventory-table">
+                        <thead>
+                            <tr>
+                                <th>Medicine Name</th>
+                                <th>Category</th>
+                                <th>Stock count</th>
+                                <th>Unit Price ($)</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for inv in inventory %}
+                            <tr id="row-{{ inv.id }}">
+                                <td style="font-weight: 500; color: white;">
+                                    {{ inv.medicine.name }}
+                                    <small style="display: block; color: var(--text-secondary); font-weight: normal;">
+                                        Generic: {{ inv.medicine.generic }}
+                                    </small>
+                                </td>
+                                <td><span class="med-category">{{ inv.medicine.category }}</span></td>
+                                <td>
+                                    <input type="number" id="stock-{{ inv.id }}" value="{{ inv.stock }}" class="inline-edit-input" min="0">
+                                </td>
+                                <td>
+                                    <input type="number" id="price-{{ inv.id }}" value="{{ inv.price }}" class="inline-edit-input" min="0" step="0.01" style="width: 85px;">
+                                </td>
+                                <td>
+                                    <button class="btn btn-teal" style="padding: 6px 12px; font-size: 0.8rem; border-radius: 8px;" onclick="saveStock('{{ inv.id }}')">
+                                        <i class="bx bx-save"></i> Save
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right Panel: Add Medicine & Alerts -->
+            <div style="display: flex; flex-direction: column; gap: 2rem;">
+                <!-- Add stock form -->
+                <div class="panel-card">
+                    <div class="card-title">
+                        <span>Register New Stock Record</span>
+                    </div>
+                    <form method="POST" action="{{ url_for('add_inventory') }}">
+                        <div class="form-group">
+                            <label for="medicine_id">Select Medicine</label>
+                            <select id="medicine_id" name="medicine_id" class="form-control" required>
+                                <option value="" disabled selected>-- Choose Medicine --</option>
+                                {% for med in all_meds %}
+                                <option value="{{ med.id }}">{{ med.name }} ({{ med.generic }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="stock">Initial Stock Quantity</label>
+                            <input type="number" id="stock" name="stock" class="form-control" min="0" value="10" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="price">Unit Selling Price ($)</label>
+                            <input type="number" id="price" name="price" class="form-control" min="0.0" step="0.01" value="5.00" required>
+                        </div>
+
+                        <button type="submit" class="btn" style="width: 100%; justify-content: center; margin-top: 0.5rem;">
+                            <i class="bx bx-plus-circle"></i> Add to Inventory
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Availability alerts -->
+                <div class="panel-card">
+                    <div class="card-title">
+                        <span>Restock Alert Requests</span>
+                    </div>
+                    
+                    <ul class="alert-log-list">
+                        {% if alerts %}
+                            {% for alert in alerts %}
+                            <li class="alert-log-item pending">
+                                <span style="font-size: 0.85rem; font-weight: 500; color: white;">Email: {{ alert.user_email }}</span>
+                                <span style="font-size: 0.8rem; color: var(--text-secondary);">
+                                    Waiting for: <strong style="color: var(--warning);">{{ alert.medicine_name }}</strong>
+                                </span>
+                            </li>
+                            {% endfor %}
+                        {% else %}
+                            <div style="text-align: center; color: var(--text-muted); padding: 1.5rem 0;">
+                                <i class="bx bx-bell-off" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                                <span style="font-size: 0.8rem;">No pending restock alerts.</span>
+                            </div>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function saveStock(invId) {
+            const stock = document.getElementById(`stock-${invId}`).value;
+            const price = document.getElementById(`price-${invId}`).value;
+
+            const formData = new FormData();
+            formData.append('inventory_id', invId);
+            formData.append('stock', stock);
+            formData.append('price', price);
+
+            fetch('/inventory/update', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    if (data.notifications_sent > 0) {
+                        alert(`Stock updated successfully! ${data.notifications_sent} users were notified via email about this restock.`);
+                        window.location.reload();
+                    } else {
+                        // Show brief flash message or standard alert
+                        alert("Stock updated successfully.");
+                    }
+                } else {
+                    alert("Error: " + data.error);
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Failed to update inventory.");
+            });
+        }
+    </script>
+</body>
+</html>
